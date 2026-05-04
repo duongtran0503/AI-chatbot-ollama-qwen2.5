@@ -95,7 +95,32 @@
                 <p id="chunkStatus" class="text-xs text-gray-500 mt-2 text-center hidden"></p>
             </div>
             
-            <!-- Recent Questions Section -->
+            <!-- RAG MODE TOGGLE SECTION -->
+            <div class="px-4 py-4 border-b border-black">
+                <h2 class="text-sm font-semibold text-black mb-3">Chế độ RAG</h2>
+                
+                <div class="flex gap-2 mb-3">
+                    <button id="vectorModeBtn" class="flex-1 py-2 px-3 bg-black text-white rounded-lg text-xs font-medium transition-colors">
+                        Vector RAG
+                    </button>
+                    <button id="graphModeBtn" class="flex-1 py-2 px-3 bg-gray-200 text-gray-600 rounded-lg text-xs font-medium transition-colors">
+                        Graph RAG
+                    </button>
+                </div>
+                
+                <div id="ragModeInfo" class="text-xs text-gray-600 bg-blue-50 p-2 rounded-lg">
+                    <div id="vectorModeInfo">
+                        <p class="font-medium text-blue-800">Vector RAG (Mặc định)</p>
+                        <p class="text-blue-700">Tìm kiếm dựa trên độ tương đồng vector. Nhanh và hiệu quả cho hầu hết trường hợp.</p>
+                    </div>
+                    <div id="graphModeInfo" class="hidden">
+                        <p class="font-medium text-green-800">Graph RAG (Đồ thị)</p>
+                        <p class="text-green-700">Sử dụng đồ thị tri thức để tìm mối quan hệ. Tốt cho câu hỏi phức tạp và truy vấn có cấu trúc.</p>
+                    </div>
+                </div>
+                
+                <p id="ragModeStatus" class="text-xs text-gray-500 mt-2 text-center hidden"></p>
+            </div>
             <div class="px-4 py-4 border-b border-black flex justify-between items-center">
                 <h2 class="text-sm font-semibold text-black">Câu hỏi gần đây</h2>
                 <button id="refreshQuestionsBtn" class="text-xs text-gray-500 hover:text-black transition-colors" title="Làm mới">
@@ -172,11 +197,13 @@
         </aside>
     </div>
 
+    {{ messages|json_script:"initial-messages" }}
+    {{ documents|json_script:"initial-documents" }}
     <script>
         // Django template variables
-        const conversationId = '{{ conversation_id }}';
-        const initialMessages = {{ messages|safe }};
-        const initialDocuments = {{ documents|safe }};
+        const conversationId = '{{ conversation_id|escapejs }}';
+        const initialMessages = JSON.parse(document.getElementById('initial-messages').textContent);
+        const initialDocuments = JSON.parse(document.getElementById('initial-documents').textContent);
     </script>
     <script src="/static/js/chat.js"></script>
 </body>

@@ -15,6 +15,8 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnablePassthrough, RunnableLambda
 from langchain_core.documents import Document
 
+from .graph_rag_service import graph_rag_service
+
 logger = logging.getLogger(__name__)
 
 class RAGService:
@@ -34,6 +36,9 @@ class RAGService:
         # Cấu hình chunk mặc định
         self.chunk_size = 900
         self.chunk_overlap = 80
+
+        # Chế độ Graph RAG
+        self.is_graph_mode = False
 
         self._init_embedding_model()
         self._init_llm()
@@ -106,13 +111,18 @@ class RAGService:
 
     def process_document_with_config(self, file, file_name: str, chunk_size: int = None, chunk_overlap: int = None) -> bool:
         """Xử lý tài liệu với cấu hình chunk tùy chỉnh"""
+        # Nếu đang ở chế độ Graph RAG, chuyển hướng đến Graph RAG service
+        if self.is_graph_mode:
+            return graph_rag_service.process_document_with_config(file, file_name, chunk_size, chunk_overlap)
+
+        # Chế độ Vector RAG thông thường
         use_chunk_size = chunk_size if chunk_size else self.chunk_size
         use_chunk_overlap = chunk_overlap if chunk_overlap else self.chunk_overlap
         
         tmp_path = None
         try:
             file_type = self._get_file_type(file_name)
-            print(f"📄 Đang xử lý {file_type.upper()}: {file_name}")
+            print(f"📄 Vector RAG - Đang xử lý {file_type.upper()}: {file_name}")
             print(f"⚙️ Chunk config: size={use_chunk_size}, overlap={use_chunk_overlap}")
             
             with tempfile.NamedTemporaryFile(delete=False, suffix=f'.{file_type}') as tmp_file:
@@ -188,7 +198,7 @@ Trả lời ngay (3-5 câu, tự nhiên): """
             self.current_file_name = file_name
             self.cache.clear()
             
-            print(f"✓ {file_type.upper()} đã xử lý xong ({len(chunks)} chunks)")
+            print(f"✓ Vector RAG - {file_type.upper()} đã xử lý xong ({len(chunks)} chunks)")
             return True
 
         except Exception as e:
@@ -206,8 +216,24 @@ Trả lời ngay (3-5 câu, tự nhiên): """
         """Tương thích ngược - gọi process_document"""
         return self.process_document(pdf_file, getattr(pdf_file, 'name', 'document.pdf'))
 
+    def set_graph_mode(self, enabled: bool) -> bool:
+        """Chuyển đổi chế độ Graph RAG"""
+        self.is_graph_mode = enabled
+        mode_name = "Graph RAG" if enabled else "Vector RAG"
+        print(f"✓ Đã chuyển sang chế độ: {mode_name}")
+        return True
+
+    def get_current_mode(self) -> str:
+        """Lấy chế độ hiện tại"""
+        return "graph" if self.is_graph_mode else "vector"
+
     def ask_question(self, question: str) -> Dict[str, Any]:
         """Trả lời nhanh + cache + đảm bảo độ dài + hiển thị số trang"""
+        # Chuyển hướng đến Graph RAG service nếu đang ở chế độ graph
+        if self.is_graph_mode:
+            return graph_rag_service.ask_question(question)
+
+        # Chế độ vector thông thường
         if not self.chain or not self.retriever:
             return {"answer": self._get_quick_answer(question), "sources": []}
 
@@ -267,21 +293,29 @@ Trả lời ngay (3-5 câu, tự nhiên): """
 
     def get_document_info(self) -> Dict[str, Any]:
         """Lấy thông tin document hiện tại"""
+        if self.is_graph_mode:
+            return graph_rag_service.get_document_info()
+        
         return {
             'file_name': self.current_file_name,
             'file_type': self.current_file_type,
-            'has_document': self.vector_store is not None
+            'has_document': self.vector_store is not None,
+            'mode': 'vector'
         }
 
     def clear(self):
-        self.vector_store = None
-        self.retriever = None
-        self.chain = None
-        self.cache.clear()
-        self.cache_timestamp.clear()
-        self.current_file_type = None
-        self.current_file_name = None
-        print("✓ RAG service đã xóa sạch")
+        """Xóa dữ liệu hiện tại"""
+        if self.is_graph_mode:
+            graph_rag_service.clear()
+        else:
+            self.vector_store = None
+            self.retriever = None
+            self.chain = None
+            self.cache.clear()
+            self.cache_timestamp.clear()
+            self.current_file_type = None
+            self.current_file_name = None
+            print("✓ Vector RAG - Đã xóa dữ liệu")
 
 # Singleton
 rag_service = RAGService()

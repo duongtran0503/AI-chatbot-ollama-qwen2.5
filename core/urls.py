@@ -19,6 +19,7 @@ urlpatterns = [
     path('api/add-question/', views.add_question, name='add_question'),
     path('api/clear-history/', views.clear_history, name='clear_history'),
     path('api/status/', views.check_status, name='check_status'),
+    path('api/toggle-rag-mode/', views.toggle_rag_mode, name='toggle_rag_mode'),
     
     # Conversation API
     path('api/get-conversations/', views.get_conversations, name='get_conversations'),

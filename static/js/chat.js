@@ -19,12 +19,21 @@ const applyChunkBtn = document.getElementById('applyChunkBtn');
 const resetChunkBtn = document.getElementById('resetChunkBtn');
 const chunkStatus = document.getElementById('chunkStatus');
 
+// RAG Mode elements
+const vectorModeBtn = document.getElementById('vectorModeBtn');
+const graphModeBtn = document.getElementById('graphModeBtn');
+const ragModeInfo = document.getElementById('ragModeInfo');
+const vectorModeInfo = document.getElementById('vectorModeInfo');
+const graphModeInfo = document.getElementById('graphModeInfo');
+const ragModeStatus = document.getElementById('ragModeStatus');
+
 // ========== STATE ==========
 let messages = [];
 let currentDocument = null;
 let questionHistory = [];
 let isProcessing = false;
 let loadingMessageId = null;  // Lưu ID của message loading
+let currentRagMode = 'vector';  // 'vector' or 'graph'
 
 // ========== HELPER FUNCTIONS ==========
 function escapeHtml(text) {
@@ -472,6 +481,85 @@ async function resetChunkConfig() {
     await applyChunkConfig();
 }
 
+// ========== RAG MODE FUNCTIONS ==========
+function updateRagModeUI(mode) {
+    currentRagMode = mode;
+    
+    if (mode === 'vector') {
+        vectorModeBtn.classList.remove('bg-gray-200', 'text-gray-600');
+        vectorModeBtn.classList.add('bg-black', 'text-white');
+        graphModeBtn.classList.remove('bg-black', 'text-white');
+        graphModeBtn.classList.add('bg-gray-200', 'text-gray-600');
+        
+        vectorModeInfo.classList.remove('hidden');
+        graphModeInfo.classList.add('hidden');
+    } else {
+        graphModeBtn.classList.remove('bg-gray-200', 'text-gray-600');
+        graphModeBtn.classList.add('bg-black', 'text-white');
+        vectorModeBtn.classList.remove('bg-black', 'text-white');
+        vectorModeBtn.classList.add('bg-gray-200', 'text-gray-600');
+        
+        graphModeInfo.classList.remove('hidden');
+        vectorModeInfo.classList.add('hidden');
+    }
+}
+
+async function toggleRagMode(mode) {
+    if (currentRagMode === mode) return; // Already in this mode
+    
+    ragModeStatus.classList.remove('hidden');
+    ragModeStatus.textContent = `⏳ Đang chuyển sang chế độ ${mode === 'graph' ? 'Graph RAG' : 'Vector RAG'}...`;
+    
+    try {
+        const response = await fetch('/api/toggle-rag-mode/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode: mode })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            updateRagModeUI(mode);
+            ragModeStatus.textContent = `✅ ${data.message}`;
+            ragModeStatus.classList.add('text-green-600');
+            
+            // Thông báo cho user
+            const modeName = mode === 'graph' ? 'Graph RAG' : 'Vector RAG';
+            addMessage('assistant', `🔄 Đã chuyển sang chế độ ${modeName}. ${mode === 'graph' ? 'Bây giờ hệ thống sẽ sử dụng đồ thị tri thức để trả lời câu hỏi.' : 'Bây giờ hệ thống sẽ sử dụng tìm kiếm vector thông thường.'}`);
+            
+            // Nếu có tài liệu, cần xử lý lại
+            if (currentDocument) {
+                addMessage('assistant', `📄 Bạn có thể tải lại tài liệu để áp dụng chế độ mới, hoặc tiếp tục sử dụng với chế độ hiện tại.`);
+            }
+        } else {
+            ragModeStatus.textContent = `❌ Lỗi: ${data.error}`;
+            ragModeStatus.classList.add('text-red-600');
+        }
+    } catch (error) {
+        console.error('Lỗi chuyển đổi chế độ RAG:', error);
+        ragModeStatus.textContent = `❌ Lỗi kết nối: ${error.message}`;
+        ragModeStatus.classList.add('text-red-600');
+    }
+    
+    setTimeout(() => {
+        ragModeStatus.classList.add('hidden');
+        ragModeStatus.classList.remove('text-green-600', 'text-red-600');
+    }, 3000);
+}
+
+async function loadCurrentRagMode() {
+    try {
+        const response = await fetch('/api/status/');
+        const data = await response.json();
+        if (data.current_mode) {
+            updateRagModeUI(data.current_mode);
+        }
+    } catch (error) {
+        console.error('Lỗi tải chế độ RAG hiện tại:', error);
+    }
+}
+
 // ========== CHECK STATUS ==========
 async function checkStatus() {
     if (initialDocuments && initialDocuments.length > 0) {
@@ -524,9 +612,14 @@ refreshQuestionsBtn?.addEventListener('click', loadRecentQuestions);
 applyChunkBtn?.addEventListener('click', applyChunkConfig);
 resetChunkBtn?.addEventListener('click', resetChunkConfig);
 
+// RAG Mode event listeners
+vectorModeBtn?.addEventListener('click', () => toggleRagMode('vector'));
+graphModeBtn?.addEventListener('click', () => toggleRagMode('graph'));
+
 // ========== INITIALIZE ==========
 messageInput?.focus();
 checkStatus();
 loadChunkConfig();
+loadCurrentRagMode();
 
 window.setInputValue = (value) => { if (messageInput) { messageInput.value = value; messageInput.focus(); } };

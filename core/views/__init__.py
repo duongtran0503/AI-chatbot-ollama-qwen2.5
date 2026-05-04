@@ -2,7 +2,7 @@ from .page_views import home, dashboard, chat
 from .document_views import upload_pdf, load_document, clear_document
 from .chat_views import (
     ask_question, get_questions, add_question, 
-    clear_history, check_status 
+    clear_history, check_status, toggle_rag_mode
 )
 from .conversation_views import (
     get_conversations, create_conversation, 
@@ -20,7 +20,7 @@ __all__ = [
     
     # Chat views
     'ask_question', 'get_questions', 'add_question', 
-    'clear_history', 'check_status',
+    'clear_history', 'check_status', 'toggle_rag_mode',
     
     # Conversation views
     'get_conversations', 'create_conversation', 

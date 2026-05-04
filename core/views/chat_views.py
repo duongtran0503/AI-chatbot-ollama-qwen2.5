@@ -111,20 +111,46 @@ def add_question(request):
 @csrf_exempt
 @require_http_methods(["POST"])
 def clear_history(request):
-    """Xóa lịch sử chat của conversation"""
+    """Xóa lịch sử chat của 1 conversation"""
     try:
-        data = json.loads(request.body)
+        data = json.loads(request.body) if request.body else {}
         conversation_id = data.get('conversation_id')
-        
+
         if not conversation_id:
             return JsonResponse({'error': 'Conversation ID required'}, status=400)
+
+        ok = DatabaseService.clear_conversation_history(conversation_id)
+        if not ok:
+            return JsonResponse({'error': 'Conversation not found'}, status=404)
+
+        return JsonResponse({'success': True})
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
+
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def toggle_rag_mode(request):
+    """Chuyển đổi chế độ RAG (Vector ↔ Graph)"""
+    try:
+        data = json.loads(request.body)
+        mode = data.get('mode', 'vector')  # 'vector' or 'graph'
         
-        success = DatabaseService.clear_conversation_history(conversation_id)
+        if mode not in ['vector', 'graph']:
+            return JsonResponse({'error': 'Mode must be "vector" or "graph"'}, status=400)
+        
+        enabled = (mode == 'graph')
+        success = rag_service.set_graph_mode(enabled)
         
         if success:
-            return JsonResponse({'success': True, 'message': 'History cleared'})
+            mode_name = "Graph RAG" if enabled else "Vector RAG"
+            return JsonResponse({
+                'success': True,
+                'message': f'Đã chuyển sang chế độ {mode_name}',
+                'current_mode': mode
+            })
         else:
-            return JsonResponse({'error': 'Conversation not found'}, status=404)
+            return JsonResponse({'error': 'Không thể chuyển đổi chế độ'}, status=500)
             
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)
@@ -141,5 +167,6 @@ def check_status(request):
         'model_loaded': rag_service.llm is not None,
         'conversation_id': conversation_id,
         'current_file': doc_info.get('file_name'),
-        'current_file_type': doc_info.get('file_type')
+        'current_file_type': doc_info.get('file_type'),
+        'current_mode': rag_service.get_current_mode() if hasattr(rag_service, 'get_current_mode') else 'vector'
     })
