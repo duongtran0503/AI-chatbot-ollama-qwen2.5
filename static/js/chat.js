@@ -241,7 +241,9 @@ async function loadExistingDocument() {
         const fileTypeDisplay = fileExt === 'docx' ? 'DOCX' : 'PDF';
         
         addMessage('assistant', `📄 Đang tải lại ${fileTypeDisplay} "${doc.name}"...`);
-        
+        sendBtn.disabled = true;
+        sendBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        uploadBtn.disabled = true;
         try {
             const response = await fetch('/api/load-document/', {
                 method: 'POST',
@@ -264,6 +266,10 @@ async function loadExistingDocument() {
             addMessage('assistant', `⚠️ Lỗi kết nối khi tải lại tài liệu. Vui lòng tải lên lại file.`);
             currentDocument = null;
             renderDocuments();
+        } finally {
+            sendBtn.disabled = false;
+            uploadBtn.disabled = false;
+            sendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
         }
     }
 }
@@ -289,7 +295,9 @@ async function uploadFile(file) {
     addMessage('assistant', `📄 Đang xử lý ${fileTypeDisplay} "${file.name}" (${formatFileSize(file.size)})...`);
     
     uploadBtn.disabled = true;
+    sendBtn.disabled = true;
     uploadBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    sendBtn.classList.add('opacity-50', 'cursor-not-allowed');
     
     try {
         const response = await fetch('/api/upload/', { method: 'POST', body: formData });
@@ -307,6 +315,7 @@ async function uploadFile(file) {
         addMessage('assistant', `❌ Lỗi kết nối: ${error.message}`);
     } finally {
         uploadBtn.disabled = false;
+        sendBtn.disabled = false;
         uploadBtn.classList.remove('opacity-50', 'cursor-not-allowed');
     }
 }
